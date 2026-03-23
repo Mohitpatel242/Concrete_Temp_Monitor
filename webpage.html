@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Concrete Monitor Fleet</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f3f4f6;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg);
+            margin: 0; padding: 20px; color: var(--text);
+        }
+
+        header { text-align: center; margin-bottom: 20px; }
+        h2 { margin: 0; font-size: 1.5rem; color: #111; }
+        
+        .status-bar { font-size: 0.9rem; color: #6b7280; margin-top: 5px; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .live-dot { height: 10px; width: 10px; background-color: #22c55e; border-radius: 50%; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+
+        /* Device Selector */
+        .device-selector { margin: 15px auto; max-width: 300px; }
+        select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; font-weight: bold; background: white; outline: none; }
+
+        /* Parameters Box */
+        .params-box { background: #e5e7eb; max-width: 350px; margin: 15px auto; padding: 12px; border-radius: 10px; font-size: 0.85rem; color: #4b5563; text-align: center; }
+        .params-box span { font-weight: bold; color: #111; }
+
+        .btn-download { background-color: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 50px; font-size: 0.9rem; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.4); margin-bottom:20px; }
+
+        /* Sensor Grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; max-width: 1000px; margin: 0 auto; }
+        
+        .card { background: var(--card-bg); border-radius: 16px; padding: 15px; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .card-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: #9ca3af; font-weight: 700; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px;}
+        
+        /* Dual Data Layout */
+        .data-row { display: flex; justify-content: space-between; align-items: center; }
+        .data-col { flex: 1; }
+        .data-val { font-size: 1.6rem; font-weight: 700; color: var(--text); }
+        .data-unit { font-size: 0.8rem; color: #9ca3af; }
+        .data-title { font-size: 0.7rem; color: #6b7280; margin-bottom: 2px;}
+
+        /* Colors */
+        .temp-hot { color: #ef4444; } .temp-cold { color: #3b82f6; } .temp-ok { color: #10b981; }
+        .str-val { color: #8b5cf6; } /* Purple for strength */
+
+        .footer { text-align: center; margin-top: 40px; font-size: 0.8rem; color: #9ca3af; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>Concrete Monitor Fleet 🏗️</h2>
+        
+        <div class="device-selector">
+            <select id="deviceDropdown" onchange="changeDevice()">
+                </select>
+        </div>
+
+        <div class="status-bar">
+            <span class="live-dot" id="liveDot"></span>
+            <span id="timeStatus">Connecting...</span>
+        </div>
+
+        <div class="params-box">
+            <div>A: <span id="p_a">--</span> | B: <span id="p_b">--</span></div>
+            <div>Datum Temp: <span id="p_d">--</span> °C</div>
+            <div>Log Interval: <span id="p_i">--</span> Mins</div>
+        </div>
+        
+        <a id="downloadBtn" href="#" class="btn-download" target="_blank">📥 Download CSV</a>
+    </header>
+
+    <div class="grid" id="sensorGrid"></div>
+    <div class="footer">Auto-Refreshes Every 10 Seconds</div>
+
+    <script>
+        // =========================================================
+        // 🛠️ MULTI-DEVICE CONFIGURATION
+        // Add up to 10+ devices here. 
+        // =========================================================
+        const deviceConfig = [
+            {
+                id: "dev1",
+                name: "Device 1 - Main Foundation",
+                script_url: "https://script.googleusercontent.com/macros/echo?user_content_key=AWDtjMWPmAnOHngvShmLNG605JZPX1muLEGGrorT9GZVFDXRs6BOCfAAbfil6DU_xlyouLiIicz59SdocoXwWp_RxIUjG-xz4tD2uYC_RuZ10T1jZOHDfQ9NMwwgqRMklTP9mkzhqabFQE49coFTJ83JCEn5gs2Ooyv2F6tQkArnOv8Rjj2C_Bl8NobLWutQo17r90pFYNzqVQpk7qBbISIse3WHsckGbmUfi3XDd-infLGPNaNQkFsrMlYealU5FunaUpVFk_2DKp9jjbMSyZAnw0aP6bjV3g&lib=MlSpNJbbkNbUibv1_c0pcR5XdQ6K8hjNs",
+                sheet_id: "14_hMajyrTYuI-jrs78w_iwEmshcKGYVGvIEWapf--Lo"
+            },
+            {
+                id: "dev2",
+                name: "Device 2 - Pillar Section B",
+                script_url: "YOUR_SCRIPT_URL_2",
+                sheet_id: "YOUR_SHEET_ID_2"
+            },
+            {
+                id: "dev3",
+                name: "Device 3 - Floor Slab",
+                script_url: "YOUR_SCRIPT_URL_3",
+                sheet_id: "YOUR_SHEET_ID_3"
+            }
+            // Add more devices following the same pattern...
+        ];
+
+        let currentDeviceIndex = 0;
+        let fetchInterval;
+
+        // Initialize Page
+        window.onload = () => {
+            const dropdown = document.getElementById("deviceDropdown");
+            deviceConfig.forEach((dev, index) => {
+                let option = document.createElement("option");
+                option.value = index;
+                option.text = dev.name;
+                dropdown.add(option);
+            });
+            startFetching();
+        };
+
+        // Handle Dropdown Change
+        function changeDevice() {
+            currentDeviceIndex = document.getElementById("deviceDropdown").value;
+            document.getElementById('sensorGrid').innerHTML = "<h3 style='grid-column: 1/-1; text-align:center;'>Switching Devices...</h3>";
+            document.getElementById('liveDot').style.backgroundColor = "orange";
+            startFetching();
+        }
+
+        function startFetching() {
+            clearInterval(fetchInterval);
+            fetchData(); // Fetch immediately
+            fetchInterval = setInterval(fetchData, 10000); // Then every 10 seconds
+        }
+
+        async function fetchData() {
+            const activeDevice = deviceConfig[currentDeviceIndex];
+            
+            // Update Download Link
+            document.getElementById("downloadBtn").href = `https://docs.google.com/spreadsheets/d/${activeDevice.sheet_id}/export?format=csv`;
+
+            try {
+                const response = await fetch(activeDevice.script_url);
+                const data = await response.json();
+                
+                if(data.error) {
+                    document.getElementById('timeStatus').innerText = "No Data Found in Sheet";
+                    return;
+                }
+                
+                renderDashboard(data);
+                document.getElementById('liveDot').style.backgroundColor = "#22c55e"; // Green
+            } catch (error) {
+                console.error("Fetch Error:", error);
+                document.getElementById('timeStatus').innerText = "Offline / Error";
+                document.getElementById('liveDot').style.backgroundColor = "red"; // Red
+            }
+        }
+
+        function renderDashboard(data) {
+            // Update Headers
+            document.getElementById('timeStatus').innerText = "Live: " + data.timestamp;
+            document.getElementById('p_a').innerText = data.a || "--";
+            document.getElementById('p_b').innerText = data.b || "--";
+            document.getElementById('p_d').innerText = data.datum || "--";
+            document.getElementById('p_i').innerText = data.interval || "--";
+
+            const container = document.getElementById('sensorGrid');
+            container.innerHTML = ""; 
+
+            // Generate 10 Cards
+            for (let i = 1; i <= 10; i++) {
+                let temp = parseFloat(data['s' + i]);
+                let str = parseFloat(data['str' + i]);
+                
+                // Colors
+                let colorClass = "temp-ok";
+                if (temp > 60) colorClass = "temp-hot";
+                if (temp < 10 && temp != 0) colorClass = "temp-cold";
+                
+                // Formats (Allowing negative strength)
+                let displayTemp = (temp === 0 || isNaN(temp)) ? "--" : temp;
+                let displayStr = (isNaN(str)) ? "--" : str; // Shows negatives fine
+
+                let html = `
+                <div class="card">
+                    <div class="card-label">Sensor ${i}</div>
+                    <div class="data-row">
+                        <div class="data-col">
+                            <div class="data-title">TEMP</div>
+                            <div class="data-val ${colorClass}">${displayTemp}<span class="data-unit">°C</span></div>
+                        </div>
+                        <div style="width:1px; background:#eee; height:40px;"></div>
+                        <div class="data-col">
+                            <div class="data-title">STRENGTH</div>
+                            <div class="data-val str-val">${displayStr}<span class="data-unit">Mpa</span></div>
+                        </div>
+                    </div>
+                </div>`;
+                container.innerHTML += html;
+            }
+        }
+    </script>
+</body>
+</html>
